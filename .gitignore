@@ -1,0 +1,35 @@
+# =====================================================================
+# AURORA QR ORDERING & POS SYSTEM - GIT IGNORE
+# =====================================================================
+
+# 1. Environment & Secret Configuration
+.env
+.env.*
+!.env.example
+functions/.env
+functions/.env.*
+*service-account*.json
+*firebase-adminsdk*.json
+
+# 2. Dependencies
+node_modules/
+functions/node_modules/
+
+# 3. Firebase & IDE caches
+.firebase/
+.vscode/
+.idea/
+
+# 4. Logs, Build Binaries & Temporary Test Files
+*.log
+*.apk
+*.aab
+dump.xml
+temp_view.xml
+*.bak
+*.tmp
+
+# 5. OS generated files
+.DS_Store
+Thumbs.db
+Desktop.ini
