@@ -1,69 +1,83 @@
-# Aurora Lounge — Hệ Thống Gọi Món QR & Quản Trị Thu Ngân POS
+# Aurora Lounge — Hệ Thống Gọi Món QR & Quản Trị Thu Ngân POS (Web)
 
-> **Nền tảng Web Khách hàng & Quầy Thu ngân/Quản trị (POS)** thuộc **Hệ sinh thái Nhà hàng Thông minh Aurora** — đồng bộ dữ liệu thời gian thực qua Firebase Cloud Firestore với ứng dụng Android Bếp KDS ([Aurora-Kds-Android](https://github.com/vmhuong/Aurora-Kds-Android)).
+> **Nền tảng Web Khách hàng & Quầy Thu ngân/Admin (POS)** thuộc **Hệ sinh thái Nhà hàng Thông minh Aurora** — đồng bộ thời gian thực qua Firebase Cloud Firestore với ứng dụng Android Bếp KDS ([Aurora-Kds-Android](https://github.com/vmhuong/Aurora-Kds-Android)).
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Firebase%20Hosting-FFCA28?logo=firebase&logoColor=black)](https://qr-ordering-system-1b7d4.web.app)
-[![QA Tests](https://img.shields.io/badge/QA%20Tests-76%2F76%20PASS%20(100%25)-22C55E?logo=node.js&logoColor=white)](#bộ-kiểm-thử-tự-động-qa)
+[![QA Tests](https://img.shields.io/badge/QA%20Tests-76%2F76%20PASS%20(100%25)-22C55E?logo=node.js&logoColor=white)](#bộ-kiểm-thử-tự-động-qa-7676-pass)
 [![Firebase](https://img.shields.io/badge/Backend-Firestore%20%26%20Cloud%20Functions%20v2-orange?logo=firebase&logoColor=white)](https://firebase.google.com/)
 [![Tailwind CSS](https://img.shields.io/badge/UI-Tailwind%20CSS%20%2B%20HTML5-38B2AC?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Companion App](https://img.shields.io/badge/Android%20KDS-Aurora--Kds--Android-3DDC84?logo=android&logoColor=white)](https://github.com/vmhuong/Aurora-Kds-Android)
 
 ---
 
-## Kiến trúc Hệ sinh thái Aurora
+## 1. Tổng quan & Giá trị Kỹ thuật
 
-Aurora là nền tảng F&B đồng bộ thời gian thực **3-trong-1**, vận hành chung trên hạ tầng Serverless **Cloud Firestore**:
+Dự án giải quyết bài toán vận hành nhà hàng theo thời gian thực không cần máy chủ vật lý tại quán (**Serverless Real-time Architecture**), kết nối liền mạch 3 điểm chạm:
+1. **Khách hàng (`index.html`):** Quét QR tại bàn để gọi món, chọn Combo, áp dụng Voucher, theo dõi trạng thái chế biến và thanh toán VietQR.
+2. **Thu ngân / Quản trị (`admin.html`):** Điều phối sơ đồ bàn 3 khu vực (`A1–C4`), chuyển/tách bàn, kết sổ hóa đơn, quản lý thực đơn, nhân sự và kiểm toán hoạt động.
+3. **Bếp / Phục vụ (`Aurora-Kds-Android`):** Nhận đơn tức thì trên máy tính bảng Android qua Firestore Snapshot Listeners.
+
+### Chỉ số & Điểm nhấn cho Nhà tuyển dụng
+* **Kiểm thử tự động (QA):** **76/76 test cases PASS (100%)** chia thành 9 bộ kiểm thử nghiệp vụ tại [`test_runner.js`](test_runner.js).
+* **Chống gian lận & Toàn vẹn dữ liệu:** Khóa độc quyền **1 mã Voucher / 1 bàn** tại cùng thời điểm; nhật ký `audit_logs` và `loyalty_transactions` được khóa **Append-Only (Bất biến)** trên [`firestore.rules`](firestore.rules).
+* **Đối soát ngân hàng tự động:** Tích hợp **SePay MB Bank Webhook** qua **Cloud Functions v2** và **Cloudflare Worker**, tự động trích xuất mã bàn từ nội dung chuyển khoản và chặn trùng lặp giao dịch.
+* **Chuyển bàn giữ nguyên phiên (Live Session Migration):** Khi thu ngân chuyển bàn, phiên web của khách tại bàn cũ nhận tín hiệu realtime để chuyển hướng sang bàn mới kèm Token hợp lệ, bảo toàn giỏ hàng, voucher và tài khoản hội viên.
+
+---
+
+## 2. Kiến trúc Hệ sinh thái Aurora
 
 ```mermaid
 flowchart LR
-    QR["Web Khách Gọi Món QR<br/>(index.html)"] <-->|Snapshot Listener| FS[("Cloud Firestore<br/>(Dữ liệu Thời gian thực)")]
-    POS["Web Thu Ngân & Quản Trị<br/>(admin.html)"] <-->|Snapshot Listener| FS
-    KDS["App Android Bếp KDS & Sơ Đồ Bàn<br/>(Aurora-Kds-Android)"] <-->|Snapshot Listener| FS
+    QR["Web Khách Gọi Món QR<br/>(index.html)"] <-->|Snapshot Listener| FS[("Cloud Firestore<br/>(Real-time Database)")]
+    POS["Web Thu Ngân & Admin POS<br/>(admin.html)"] <-->|Snapshot Listener| FS
+    KDS["App Android Bếp KDS<br/>(Aurora-Kds-Android)"] <-->|Snapshot Listener| FS
     SePay["SePay MB Bank<br/>Webhook"] -->|Cloud Functions v2 / Worker| FS
 ```
 
 ---
 
-## Tính năng & Điểm nhấn Kỹ thuật
+## 3. Các Module Nghiệp vụ Lõi
 
-### 1. Web Khách hàng Gọi món QR (`index.html`)
-- **Bảo mật bàn bằng Token:** Chặn khách tự ý đổi mã bàn trên thanh địa chỉ URL nếu không đi kèm token hợp lệ từ mã QR tại bàn.
-- **Động cơ Combo thông minh (`combo-engine.js`):** Hỗ trợ chọn món theo từng nhóm bắt buộc, tự động khóa/ẩn các tùy chọn có phụ thu (`> 0đ`) trong Combo, chuyển mặc định về tùy chọn `0đ` và tự động tách nhỏ các món con gửi sang màn hình Bếp KDS.
-- **Chuyển bàn giữ nguyên phiên thời gian thực:** Khi thu ngân chuyển bàn, trình duyệt của khách tại bàn cũ tự động nhận thông báo và chuyển hướng sang bàn mới kèm token hợp lệ mà không làm mất giỏ hàng, voucher hay tài khoản hội viên.
-- **Hỗ trợ PWA & Tài nguyên nội bộ:** Tối ưu font/icon cục bộ, tích hợp `manifest.json` và bộ Favicon thương hiệu `AU` (SVG/PNG/ICO).
+### 3.1. Web Khách hàng Gọi món QR (`index.html`)
+* **Xác thực Token theo bàn:** Chặn khách tự ý đổi mã bàn trên URL nếu không có Token hợp lệ từ mã QR.
+* **Smart Combo Engine (`assets/js/services/combo-engine.js`):**
+  * Kiểm tra đủ nhóm món bắt buộc trước khi thêm giỏ.
+  * Tự động **khóa/ẩn tùy chọn có phụ thu (`> 0đ`)** đối với món con trong Combo và chuyển mặc định về tùy chọn miễn phí `0đ`.
+  * Tự động tách Combo thành các món con độc lập gửi xuống KDS bếp để chế biến song song.
 
-### 2. Web Thu ngân & Quản trị POS (`admin.html`)
-- **Sơ đồ bàn sắp xếp tự nhiên (`A1–C4`):** Hiển thị lưới 12 bàn 3 hàng chuẩn khu vực, bộ lọc tinh gọn 4 trạng thái (`Tất cả`, `Chờ CK`, `Có khách`, `Bàn trống`).
-- **Động cơ Voucher & Chống gian lận (`voucher-engine.js`):** Kiểm tra điều kiện hóa đơn tối thiểu (`min_bill`), áp dụng trần giảm tối đa (`max_discount`), hạn sử dụng, voucher tặng món và **khóa độc quyền 1 mã / 1 bàn** (chống dùng 1 mã cho 2 bàn cùng lúc).
-- **Hệ thống Hội viên 4 hạng (`loyalty-engine.js`):** Chuẩn hóa số điện thoại Việt Nam (`+84`, `84`, khoảng trắng, ký tự đặc biệt), tự động xếp hạng và tích điểm (`Thành viên 3%`, `Bạc 5%`, `Vàng 7%`, `Kim Cương 10%`), giới hạn trừ điểm không vượt quá 100% hóa đơn.
-- **Bảo mật nhân sự & Nhật ký kiểm toán (`admin-auth.js`, `admin-audit.js`):** Phân quyền vai trò, băm mã PIN bằng **SHA-256 kèm Salt** và lưu vết `audit_logs` bất biến (`BILL_SETTLE`, `ORDER_CANCEL`, `ORDER_CANCEL_ITEM`, `TABLE_TRANSFER`).
+### 3.2. Quầy Thu ngân & Quản trị POS (`admin.html`)
+* **Sơ đồ bàn sắp xếp tự nhiên (`A1–C4`):** Chuẩn hóa tiền tố `Bàn/Table`, sắp xếp theo khu vực và số tự nhiên (hỗ trợ cả số 2 chữ số), lọc nhanh theo 4 trạng thái (`Tất cả`, `Chờ CK`, `Có khách`, `Bàn trống`).
+* **Anti-Fraud Voucher Engine (`assets/js/services/voucher-engine.js`):** Kiểm tra `min_bill`, trần giảm `%` (`max_discount`), khung giờ hiệu lực (`valid_from` / `valid_to`), voucher tặng món và khóa độc quyền 1 mã/bàn.
+* **Customer Loyalty 4 hạng (`assets/js/services/loyalty-engine.js`):** Chuẩn hóa SĐT Việt Nam (`+84`, `84`, khoảng trắng, ký tự đặc biệt), tự động nâng hạng (`Thành viên 3%`, `Bạc 5%`, `Vàng 7%`, `Kim Cương 10%`) và chặn trừ điểm vượt quá 100% hóa đơn.
+* **Bảo mật & Kiểm toán (`admin-auth.js`, `admin-audit.js`):** Mã PIN nhân viên băm một chiều **SHA-256 kèm Salt**; ghi nhận đầy đủ sự kiện `BILL_SETTLE`, `ORDER_CANCEL`, `ORDER_CANCEL_ITEM`, `TABLE_TRANSFER`.
 
-### 3. Đối soát Thanh toán Ngân hàng Tự động (`functions/index.js` & `sepay-webhook-worker.js`)
-- Tự động nhận biến động số dư MB Bank qua **SePay Webhook** (hỗ trợ cả Firebase Cloud Functions v2 và Cloudflare Worker).
-- Tự động tách mã bàn từ nội dung chuyển khoản, chống xử lý trùng lặp giao dịch, cảnh báo nếu khách chuyển thiếu tiền và khóa quyền ghi `payment_transactions` trên Firestore Rules chỉ dành cho Bot xác thực.
+### 3.3. Tự động hóa Thanh toán (`functions/index.js` & `sepay-webhook-worker.js`)
+* Xác thực chữ ký/Secret Token từ biến môi trường (`SEPAY_WEBHOOK_SECRET`).
+* Chống xử lý trùng mã giao dịch (`txId`), cảnh báo thu ngân nếu khách chuyển thiếu tiền hoặc chuyển vào bàn đã kết sổ tiền mặt trước đó.
 
 ---
 
-## Bộ Kiểm thử Tự động QA
+## 4. Bộ Kiểm thử Tự động QA (`76/76 PASS`)
 
-Hệ thống tích hợp sẵn bộ kiểm thử tự động tại [`test_runner.js`](test_runner.js) với **76 test cases (đạt tỷ lệ 100% PASS)** chia làm 9 nhóm nghiệp vụ:
+Chạy trực tiếp qua Node.js (`node test_runner.js`) với 9 bộ kiểm thử chuyên sâu:
 
 | Nhóm kiểm thử | Phạm vi kiểm tra | Số lượng |
 | :--- | :--- | :---: |
 | 1. Voucher & Chống gian lận | Giảm cố định/%, trần `max_discount`, tặng món, hạn dùng, khóa 1 mã/bàn | 12 |
 | 2. Khách hàng & Điểm tích lũy | Chuẩn hóa SĐT VN, xếp hạng 4 cấp, tích điểm & giới hạn cấn trừ điểm | 21 |
 | 3. Quản lý Combo | Kiểm tra nhóm bắt buộc, tính tổng tiền, tách món KDS, khóa phụ thu `> 0đ` | 9 |
-| 4. Nhật ký Audit Log | Ghi nhận kết đơn, hủy món lẻ/cả đơn, chuyển bàn, loại bỏ log thừa | 6 |
+| 4. Nhật ký Audit Log | Ghi nhận kết đơn, hủy món lẻ/cả đơn, chuyển bàn | 6 |
 | 5. Chuyển bàn & Token URL | Xác thực token QR, chuyển hướng realtime, chặn chuyển hướng sự kiện cũ | 7 |
 | 6. Bộ lọc Sơ đồ bàn | Đảm bảo đúng 4 bộ lọc chuẩn và tự reset bộ lọc cũ | 5 |
-| 7. Sắp xếp Bàn tự nhiên | Chuẩn hóa tiền tố `Bàn/Table`, xếp đúng 3 hàng `A1–C4`, số 2 chữ số | 5 |
+| 7. Sắp xếp Bàn tự nhiên | Chuẩn hóa tiền tố, xếp đúng 3 hàng `A1–C4`, số 2 chữ số | 5 |
 | 8. Kế thừa Voucher khi chuyển bàn | Dọn sạch voucher bàn cũ, đồng bộ bàn mới, chống voucher ma | 6 |
 | 9. Kế thừa Hội viên khi chuyển bàn | Chuyển tài khoản khách sang bàn đích, dọn sạch bàn nguồn về trống | 5 |
 | **Tổng cộng** | | **76 / 76 PASS** |
 
 ---
 
-## Cấu trúc Thư mục
+## 5. Cấu trúc Thư mục
 
 ```text
 QR System/
@@ -87,23 +101,22 @@ QR System/
 
 ---
 
-## Hướng dẫn Cài đặt & Triển khai
+## 6. Cài đặt & Triển khai
 
-1. **Cấu hình biến môi trường:**
-   Sao chép `.env.example` thành `.env` và điền `SEPAY_WEBHOOK_SECRET` (cùng biến môi trường cho Worker nếu sử dụng Cloudflare Worker).
-2. **Cấu hình Firebase:**
-   Kiểm tra Project ID trong `.firebaserc` và cấu hình Hosting/Functions trong `firebase.json`.
-3. **Chạy bộ kiểm thử tự động QA:**
-   ```bash
-   node test_runner.js
-   ```
-4. **Triển khai lên Firebase Hosting & Firestore Rules:**
-   ```bash
-   firebase deploy --only hosting,firestore:rules
-   ```
+```bash
+# 1. Tạo file môi trường từ mẫu
+cp .env.example .env
+
+# 2. Chạy toàn bộ 76 bài kiểm thử tự động
+node test_runner.js
+
+# 3. Triển khai lên Firebase Hosting & Firestore Rules
+firebase deploy --only hosting,firestore:rules
+```
 
 ---
 
-## Dự án Liên kết
+## 7. Dự án Liên kết trong Hệ sinh thái
 
-- **App Android Bếp KDS & Sơ đồ bàn:** [vmhuong/Aurora-Kds-Android](https://github.com/vmhuong/Aurora-Kds-Android)
+* **App Android Bếp KDS & Sơ đồ bàn:** [vmhuong/Aurora-Kds-Android](https://github.com/vmhuong/Aurora-Kds-Android)
+* **Web Demo Live:** [https://qr-ordering-system-1b7d4.web.app](https://qr-ordering-system-1b7d4.web.app)

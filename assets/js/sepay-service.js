@@ -83,7 +83,7 @@
                 this.startPolling();
             }
 
-            console.log('✅ SepayService đã khởi tạo sẵn sàng! Tài khoản:', this.config.bankAccount, 'Ngân hàng:', this.config.bankBrand);
+            console.log('✅ SepayService đã kết nối thành công!');
         },
 
         // Nạp danh sách ID giao dịch đã xử lý từ Firestore
