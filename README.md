@@ -17,7 +17,7 @@ Dự án giải quyết bài toán vận hành nhà hàng theo thời gian thự
 2. **Thu ngân / Quản trị (`admin.html`):** Điều phối sơ đồ bàn 3 khu vực (`A1–C4`), chuyển/tách bàn, kết sổ hóa đơn, quản lý thực đơn, nhân sự và kiểm toán hoạt động.
 3. **Bếp / Phục vụ (`Aurora-Kds-Android`):** Nhận đơn tức thì trên máy tính bảng Android qua Firestore Snapshot Listeners.
 
-### Chỉ số & Điểm nhấn cho Nhà tuyển dụng
+### 
 * **Kiểm thử tự động (QA):** **76/76 test cases PASS (100%)** chia thành 9 bộ kiểm thử nghiệp vụ tại [`test_runner.js`](test_runner.js).
 * **Chống gian lận & Toàn vẹn dữ liệu:** Khóa độc quyền **1 mã Voucher / 1 bàn** tại cùng thời điểm; nhật ký `audit_logs` và `loyalty_transactions` được khóa **Append-Only (Bất biến)** trên [`firestore.rules`](firestore.rules).
 * **Đối soát ngân hàng tự động:** Tích hợp **SePay MB Bank Webhook** qua **Cloud Functions v2** và **Cloudflare Worker**, tự động trích xuất mã bàn từ nội dung chuyển khoản và chặn trùng lặp giao dịch.
